@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model master_categories {
+  idcategory      String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  category_name   String            @db.VarChar(100)
+  created_at      DateTime?         @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime?         @default(now()) @db.Timestamptz(6)
+  master_products master_products[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model master_outlets {
+  idoutlet             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outlet_name          String                @db.VarChar(100)
+  location             String?
+  created_at           DateTime?             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime?             @default(now()) @db.Timestamptz(6)
+  master_users_outlets master_users_outlets?
+  sales_transactions   sales_transactions[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model master_products {
+  idproduct                 String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  product_name              String                      @db.VarChar(150)
+  idcategory                String?                     @db.Uuid
+  sku                       String                      @unique @db.VarChar(50)
+  price                     Decimal                     @default(0) @db.Decimal(15, 2)
+  stock                     Int                         @default(0)
+  image                     String?
+  created_at                DateTime?                   @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime?                   @default(now()) @db.Timestamptz(6)
+  master_categories         master_categories?          @relation(fields: [idcategory], references: [idcategory], onUpdate: NoAction)
+  sales_transaction_details sales_transaction_details[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model master_users {
+  iduser               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String                @db.VarChar(100)
+  username             String                @unique(map: "master_cashiers_username_key") @db.VarChar(50)
+  password             String                @db.VarChar(255)
+  access_level         String?               @db.VarChar
+  status               String?               @default("ACTIVE") @db.VarChar(20)
+  created_at           DateTime?             @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime?             @default(now()) @db.Timestamptz(6)
+  master_users_outlets master_users_outlets?
+  sales_transactions   sales_transactions[]
+  transaction_shifts   transaction_shifts[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model master_users_outlets {
+  iduser         String         @unique @db.Uuid
+  idoutlet       String         @unique @db.Uuid
+  master_outlets master_outlets @relation(fields: [idoutlet], references: [idoutlet], onDelete: NoAction, onUpdate: NoAction)
+  master_users   master_users   @relation(fields: [iduser], references: [iduser], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([iduser, idoutlet])
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sales_transaction_details {
+  iddetail           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idtransaction      String             @db.Uuid
+  idproduct          String?            @db.Uuid
+  product_name       String             @db.VarChar(150)
+  idcategory         String?            @db.Uuid
+  category_name      String?            @db.VarChar(100)
+  price              Decimal            @db.Decimal(15, 2)
+  qty                Int
+  subtotal           Decimal            @db.Decimal(15, 2)
+  master_products    master_products?   @relation(fields: [idproduct], references: [idproduct], onUpdate: NoAction)
+  sales_transactions sales_transactions @relation(fields: [idtransaction], references: [idtransaction], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sales_transactions {
+  idtransaction             String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idoutlet                  String                      @db.Uuid
+  tax_percentage            Decimal?                    @default(0) @db.Decimal(5, 2)
+  tax_total                 Decimal?                    @default(0) @db.Decimal(15, 2)
+  grand_total               Decimal                     @db.Decimal(15, 2)
+  payment_type              String                      @db.VarChar(20)
+  created_on                DateTime?                   @default(now()) @db.Timestamptz(6)
+  created_by                String?                     @db.Uuid
+  sales_transaction_details sales_transaction_details[]
+  master_users              master_users?               @relation(fields: [created_by], references: [iduser], onDelete: NoAction, onUpdate: NoAction)
+  master_outlets            master_outlets              @relation(fields: [idoutlet], references: [idoutlet], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model transaction_shifts {
+  idshift        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  iduser         String       @db.Uuid
+  shift_start    DateTime     @db.Timestamptz(6)
+  shift_end      DateTime?    @db.Timestamptz(6)
+  initial_amount Decimal?     @default(0) @db.Decimal(15, 2)
+  created_at     DateTime?    @default(now()) @db.Timestamptz(6)
+  master_users   master_users @relation(fields: [iduser], references: [iduser], onDelete: NoAction, onUpdate: NoAction)
+}
